@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Banking DBMS</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=IBM+Plex+Mono:wght@400;500&family=Nunito:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+
+<!-- ════════════════════════════════════════════
+     LOADING SCREEN
+════════════════════════════════════════════ -->
+<div id="loading">
+  <div class="spinner"></div>
+  <h1>🏦 Banking DBMS</h1>
+  <p>Initializing SQLite database...</p>
+</div>
+
+<!-- ════════════════════════════════════════════
+     LOGIN PAGE
+════════════════════════════════════════════ -->
+<div id="login-page">
+  <div class="login-wrap">
+    <div class="login-left">
+      <div class="brand">🏦 <span>Banking DBMS</span></div>
+      <h2>Welcome Back</h2>
+      <p>Sign in to access the admin panel</p>
+      <div class="lf-group">
+        <label>Username</label>
+        <input id="l-user" placeholder="admin" value="admin"/>
+      </div>
+      <div class="lf-group">
+        <label>Password</label>
+        <input id="l-pass" type="password" placeholder="••••••••" value="admin123"/>
+      </div>
+      <button class="btn-login" onclick="doLogin()">Sign In →</button>
+      <div id="login-err">❌ Invalid username or password</div>
+    </div>
+    <div class="login-right">
+      <div class="big-icon">🔐</div>
+      <h3>Secure Banking System</h3>
+      <p>Real SQLite database running entirely in your browser. All data persists locally.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════
+     MAIN APP
+════════════════════════════════════════════ -->
+<div id="app">
+
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="sb-brand">
+      <div class="icon">🏦</div>
+      <span>Banking DBMS</span>
+    </div>
+    <nav class="sb-nav" id="sb-nav">
+      <div class="nav-item active" data-pg="dashboard"><span class="ni">📊</span>Dashboard</div>
+      <div class="nav-item" data-pg="customers"><span class="ni">👤</span>Customers</div>
+      <div class="nav-item" data-pg="accounts"><span class="ni">💳</span>Accounts</div>
+      <div class="nav-item" data-pg="transactions"><span class="ni">🔄</span>Transactions</div>
+      <div class="nav-item" data-pg="loans"><span class="ni">🏦</span>Loans</div>
+      <div class="nav-item" data-pg="reports"><span class="ni">📋</span>Reports</div>
+      <div class="nav-item" data-pg="sql"><span class="ni">🖥️</span>SQL Console</div>
+      <div class="nav-item" data-pg="settings"><span class="ni">⚙️</span>Settings</div>
+      <div class="nav-item" onclick="doLogout()"><span class="ni">🚪</span>Logout</div>
+    </nav>
+    <div class="sb-footer">SQLite · In-Browser</div>
+  </div>
+
+  <!-- Main content area -->
+  <div class="main">
+    <div class="topbar">
+      <div class="topbar-l">🏦 Banking DBMS</div>
+      <div class="topbar-r">
+        <button class="db-btn" onclick="exportDB()">⬇ Export .db</button>
+        <button class="db-btn" onclick="document.getElementById('import-file').click()">⬆ Import .db</button>
+        <input type="file" id="import-file" accept=".db" style="display:none" onchange="importDB(event)"/>
+        <div class="avatar" id="admin-avatar">A</div>
+        <span id="admin-name-top">Admin</span>
+      </div>
+    </div>
+
+    <div class="content">
+
+      <!-- ── DASHBOARD ── -->
+      <div class="page active" id="pg-dashboard">
+        <div class="page-title" style="margin-bottom:20px">Dashboard</div>
+        <div class="stat-grid">
+          <div class="stat-card">
+            <div class="stat-icon ic-b">👤</div>
+            <div><span class="stat-label">Customers</span><div class="stat-val" id="s-cust">0</div></div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon ic-g">💳</div>
+            <div><span class="stat-label">Accounts</span><div class="stat-val" id="s-acc">0</div></div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon ic-p">🔄</div>
+            <div><span class="stat-label">Transactions</span><div class="stat-val" id="s-txn">0</div></div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-icon ic-o">🏦</div>
+            <div><span class="stat-label">Loans</span><div class="stat-val" id="s-loan">0</div></div>
+          </div>
+        </div>
+        <div class="dash2">
+          <div class="card">
+            <div class="card-head">
+              <h3>Recent Transactions</h3>
+              <button class="btn bs bsm" onclick="nav('transactions')">View All</button>
+            </div>
+            <table>
+              <thead><tr><th>ID</th><th>Account</th><th>Type</th><th>Amount</th><th>Date</th></tr></thead>
+              <tbody id="d-txn"></tbody>
+            </table>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>Balance Distribution</h3></div>
+            <div class="donut-container">
+              <canvas id="donut" width="150" height="150"></canvas>
+              <div class="donut-legend" id="donut-leg"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── CUSTOMERS ── -->
+      <div class="page" id="pg-customers">
+        <div class="page-header">
+          <div class="page-title">Customers</div>
+          <button class="btn bp" onclick="openModal('cust')">+ Add Customer</button>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <span id="cust-info" style="font-size:13px;color:var(--muted)"></span>
+            <div class="card-head-tools">
+              <input class="inp inp-sm" placeholder="Search…" oninput="custSearch=this.value;custPage=1;renderCust()"/>
+            </div>
+          </div>
+          <table>
+            <thead><tr><th>ID</th><th>Name</th><th>Phone</th><th>Email</th><th>Address</th><th>DOB</th><th>Actions</th></tr></thead>
+            <tbody id="cust-tb"></tbody>
+          </table>
+          <div class="pag" id="cust-pag"></div>
+        </div>
+      </div>
+
+      <!-- ── ACCOUNTS ── -->
+      <div class="page" id="pg-accounts">
+        <div class="page-header">
+          <div class="page-title">Accounts</div>
+          <button class="btn bp" onclick="openModal('acc')">+ Create Account</button>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <span id="acc-info" style="font-size:13px;color:var(--muted)"></span>
+            <input class="inp inp-sm" placeholder="Search…" oninput="accSearch=this.value;accPage=1;renderAcc()"/>
+          </div>
+          <table>
+            <thead><tr><th>Account No</th><th>Customer</th><th>Type</th><th>Balance (₹)</th><th>Status</th><th>Opened</th><th>Actions</th></tr></thead>
+            <tbody id="acc-tb"></tbody>
+          </table>
+          <div class="pag" id="acc-pag"></div>
+        </div>
+      </div>
+
+      <!-- ── TRANSACTIONS ── -->
+      <div class="page" id="pg-transactions">
+        <div class="page-header">
+          <div class="page-title">Transactions</div>
+          <button class="btn bp" onclick="openModal('txn')">+ New Transaction</button>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <span id="txn-info" style="font-size:13px;color:var(--muted)"></span>
+            <div class="card-head-tools">
+              <select class="inp inp-sm" id="txn-f-acc" onchange="txnPage=1;renderTxn()">
+                <option value="">All Accounts</option>
+              </select>
+              <select class="inp inp-sm" id="txn-f-type" onchange="txnPage=1;renderTxn()">
+                <option value="">All Types</option>
+                <option>Deposit</option><option>Withdraw</option><option>Transfer</option>
+              </select>
+              <input class="inp inp-sm" type="date" id="txn-f-from" onchange="txnPage=1;renderTxn()" style="width:140px"/>
+              <input class="inp inp-sm" type="date" id="txn-f-to"   onchange="txnPage=1;renderTxn()" style="width:140px"/>
+              <button class="btn bs bsm" onclick="exportTxnCSV()">⬇ CSV</button>
+            </div>
+          </div>
+          <table>
+            <thead><tr><th>ID</th><th>Account</th><th>Type</th><th>Amount (₹)</th><th>Balance After (₹)</th><th>Date</th><th>Description</th></tr></thead>
+            <tbody id="txn-tb"></tbody>
+          </table>
+          <div class="pag" id="txn-pag"></div>
+        </div>
+      </div>
+
+      <!-- ── LOANS ── -->
+      <div class="page" id="pg-loans">
+        <div class="page-header">
+          <div class="page-title">Loans</div>
+          <button class="btn bp" onclick="openModal('loan')">+ Apply Loan</button>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <span id="loan-info" style="font-size:13px;color:var(--muted)"></span>
+            <div class="card-head-tools">
+              <select class="inp inp-sm" id="loan-f-status" onchange="loanPage=1;renderLoan()">
+                <option value="">All Status</option>
+                <option>Pending</option><option>Approved</option><option>Rejected</option><option>Closed</option>
+              </select>
+              <input class="inp inp-sm" placeholder="Search…" id="loan-search" oninput="loanPage=1;renderLoan()"/>
+            </div>
+          </div>
+          <table>
+            <thead><tr><th>Loan ID</th><th>Customer</th><th>Amount (₹)</th><th>Rate %</th><th>Duration</th><th>Purpose</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody id="loan-tb"></tbody>
+          </table>
+          <div class="pag" id="loan-pag"></div>
+        </div>
+      </div>
+
+      <!-- ── REPORTS ── -->
+      <div class="page" id="pg-reports">
+        <div class="page-title" style="margin-bottom:20px">Reports</div>
+        <div class="rep-grid">
+          <div class="card">
+            <div class="card-head"><h3>📊 Transaction Summary</h3></div>
+            <table><thead><tr><th>Type</th><th>Count</th><th>Total Amount (₹)</th></tr></thead><tbody id="r-txn"></tbody></table>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>🏦 Loan Status</h3></div>
+            <table><thead><tr><th>Status</th><th>Count</th><th>Total (₹)</th></tr></thead><tbody id="r-loan"></tbody></table>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>💳 Account Types</h3></div>
+            <table><thead><tr><th>Type</th><th>Count</th><th>Total Balance (₹)</th></tr></thead><tbody id="r-acc"></tbody></table>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>🏆 Top Balances</h3></div>
+            <table><thead><tr><th>Customer</th><th>Account No</th><th>Balance (₹)</th></tr></thead><tbody id="r-top"></tbody></table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── SQL CONSOLE ── -->
+      <div class="page" id="pg-sql">
+        <div class="page-title" style="margin-bottom:20px">SQL Console</div>
+        <div class="card">
+          <div class="card-head">
+            <h3>Execute SQL Query</h3>
+            <div class="card-head-tools">
+              <button class="btn bp bsm" onclick="runSQL()">▶ Run (Ctrl+Enter)</button>
+              <button class="btn bs bsm" onclick="document.getElementById('sql-in').value=''">Clear</button>
+            </div>
+          </div>
+          <textarea class="sql-editor" id="sql-in" placeholder="-- Type your SQL here&#10;SELECT * FROM customers LIMIT 10;"></textarea>
+          <div class="sql-output" id="sql-out">-- Results will appear here</div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>Quick Queries</h3></div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px" id="quick-queries"></div>
+        </div>
+      </div>
+
+      <!-- ── SETTINGS ── -->
+      <div class="page" id="pg-settings">
+        <div class="page-title" style="margin-bottom:20px">Settings</div>
+        <div class="card" style="max-width:500px">
+          <div class="card-head"><h3>Change Admin Password</h3></div>
+          <div class="fg"><label>Current Password</label><input class="inp" id="s-curr" type="password" placeholder="Current password"/></div>
+          <div class="fg"><label>New Password</label><input class="inp" id="s-new" type="password" placeholder="New password"/></div>
+          <div class="fg"><label>Confirm New Password</label><input class="inp" id="s-conf" type="password" placeholder="Confirm password"/></div>
+          <button class="btn bp" onclick="changePass()">Update Password</button>
+        </div>
+        <div class="card" style="max-width:500px;margin-top:0">
+          <div class="card-head"><h3>Database Info</h3></div>
+          <div id="db-info" style="font-size:13px;color:var(--sub);line-height:2"></div>
+        </div>
+      </div>
+
+    </div><!-- /content -->
+  </div><!-- /main -->
+</div><!-- /app -->
+
+<!-- ════════════════════════════════════════════
+     MODALS
+════════════════════════════════════════════ -->
+<div class="overlay" id="overlay" onclick="overlayClick(event)">
+
+  <!-- Add / Edit Customer -->
+  <div class="modal" id="m-cust" style="display:none">
+    <div class="modal-head">
+      <h3 id="m-cust-title">Add Customer</h3>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <input type="hidden" id="c-id"/>
+    <div class="form-2">
+      <div class="fg"><label>Full Name <span class="req">*</span></label><input class="inp" id="c-name" placeholder="Full name"/></div>
+      <div class="fg"><label>Phone <span class="req">*</span></label><input class="inp" id="c-phone" placeholder="10-digit phone"/></div>
+      <div class="fg"><label>Email</label><input class="inp" id="c-email" type="email" placeholder="email@example.com"/></div>
+      <div class="fg"><label>Aadhar No. <span class="req">*</span></label><input class="inp" id="c-aadhar" placeholder="12-digit aadhar"/></div>
+      <div class="fg full"><label>Address <span class="req">*</span></label><input class="inp" id="c-addr" placeholder="Full address"/></div>
+      <div class="fg"><label>Date of Birth</label><input class="inp" id="c-dob" type="date"/></div>
+      <div class="fg"><label>Gender</label>
+        <select class="inp" id="c-gender">
+          <option value="">Select</option><option>Male</option><option>Female</option><option>Other</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn bp" onclick="saveCust()">Save Customer</button>
+      <button class="btn bs" onclick="closeModal()">Cancel</button>
+    </div>
+  </div>
+
+  <!-- Create Account -->
+  <div class="modal" id="m-acc" style="display:none">
+    <div class="modal-head">
+      <h3>Create Account</h3>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="form-2">
+      <div class="fg full"><label>Customer <span class="req">*</span></label><select class="inp" id="a-cust"><option value="">— Select Customer —</option></select></div>
+      <div class="fg"><label>Account Type <span class="req">*</span></label>
+        <select class="inp" id="a-type">
+          <option value="">Select</option>
+          <option>Savings</option><option>Current</option><option>Fixed Deposit</option><option>Recurring Deposit</option>
+        </select>
+      </div>
+      <div class="fg"><label>Opening Date <span class="req">*</span></label><input class="inp" id="a-date" type="date"/></div>
+      <div class="fg"><label>Initial Deposit (₹) <span class="req">*</span></label><input class="inp" id="a-dep" type="number" min="0" placeholder="0"/></div>
+      <div class="fg"><label>Status</label>
+        <select class="inp" id="a-status">
+          <option>Active</option><option>Inactive</option><option>Frozen</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn bp" onclick="saveAcc()">Create Account</button>
+      <button class="btn bs" onclick="closeModal()">Cancel</button>
+    </div>
+  </div>
+
+  <!-- New Transaction -->
+  <div class="modal" id="m-txn" style="display:none">
+    <div class="modal-head">
+      <h3>New Transaction</h3>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="form-2">
+      <div class="fg full"><label>Account <span class="req">*</span></label>
+        <select class="inp" id="t-acc" onchange="loadAccBal()"><option value="">— Select Account —</option></select>
+      </div>
+      <div class="fg full" id="t-bal-wrap" style="display:none">
+        <label>Current Balance</label>
+        <div id="t-bal" style="font-family:'IBM Plex Mono',monospace;font-size:16px;font-weight:700;color:var(--green)"></div>
+      </div>
+      <div class="fg"><label>Type <span class="req">*</span></label>
+        <select class="inp" id="t-type" onchange="toggleTransfer()">
+          <option value="">Select</option><option>Deposit</option><option>Withdraw</option><option>Transfer</option>
+        </select>
+      </div>
+      <div class="fg"><label>Amount (₹) <span class="req">*</span></label><input class="inp" id="t-amount" type="number" min="1" placeholder="Amount"/></div>
+      <div class="fg full" id="t-to-wrap" style="display:none">
+        <label>Transfer To Account <span class="req">*</span></label>
+        <select class="inp" id="t-to"><option value="">— Select Target —</option></select>
+      </div>
+      <div class="fg"><label>Date <span class="req">*</span></label><input class="inp" id="t-date" type="date"/></div>
+      <div class="fg"><label>Description</label><input class="inp" id="t-desc" placeholder="Optional description"/></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn bp" onclick="saveTxn()">Submit</button>
+      <button class="btn bs" onclick="closeModal()">Cancel</button>
+    </div>
+  </div>
+
+  <!-- Apply / Edit Loan -->
+  <div class="modal" id="m-loan" style="display:none">
+    <div class="modal-head">
+      <h3 id="m-loan-title">Apply for Loan</h3>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <input type="hidden" id="ln-id"/>
+    <div class="form-2">
+      <div class="fg full"><label>Customer <span class="req">*</span></label><select class="inp" id="ln-cust"><option value="">— Select Customer —</option></select></div>
+      <div class="fg"><label>Loan Amount (₹) <span class="req">*</span></label><input class="inp" id="ln-amt" type="number" min="1000" placeholder="Amount"/></div>
+      <div class="fg"><label>Interest Rate (%) <span class="req">*</span></label><input class="inp" id="ln-rate" type="number" step="0.01" placeholder="e.g. 8.5"/></div>
+      <div class="fg"><label>Duration (months)</label><input class="inp" id="ln-dur" type="number" min="1" placeholder="e.g. 12"/></div>
+      <div class="fg full"><label>Purpose</label><input class="inp" id="ln-purpose" placeholder="Home / Car / Personal / Business…"/></div>
+      <div class="fg full"><label>Remarks</label><textarea class="inp" id="ln-remarks" rows="2" placeholder="Any additional notes"></textarea></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn bp" onclick="saveLoan()">Submit</button>
+      <button class="btn bs" onclick="closeModal()">Cancel</button>
+    </div>
+  </div>
+
+</div><!-- /overlay -->
+
+<!-- ════════════════════════════════════════════
+     CONFIRM DIALOG
+════════════════════════════════════════════ -->
+<div class="confirm-box" id="confirm-box">
+  <div class="confirm-inner">
+    <h3 id="cf-title">Confirm</h3>
+    <p id="cf-msg"></p>
+    <div class="confirm-btns">
+      <button class="btn bdng" id="cf-yes">Yes, Delete</button>
+      <button class="btn bs" onclick="closeConfirm()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast notification -->
+<div class="toast" id="toast"></div>
+
+<!-- ════════════════════════════════════════════
+     SCRIPTS
+════════════════════════════════════════════ -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.2/sql-wasm.js"></script>
+<script src="app.js"></script>
+
+</body>
+</html>
